@@ -1,5 +1,6 @@
 'use strict';
-const KEY='raya-mosque-v2',LEGACY_KEY='raya-competition-v1';
+const offlineId=new URLSearchParams(location.search).get('competition');
+const KEY=offlineId&&/^[a-zA-Z0-9-]{1,80}$/.test(offlineId)?'raya-offline-'+offlineId:'raya-mosque-v2',LEGACY_KEY='raya-competition-v1';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const icon=n=>`<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${icons[n]||icons.book}</svg>`;
@@ -30,6 +31,7 @@ function save(){try{localStorage.setItem(KEY,JSON.stringify(state));persistent=t
 function btn(label,action,kind='',ico='',attrs=''){return `<button ${attrs.includes('type=')?'':'type="button"'} class="btn ${kind}" data-action="${action}" ${attrs}>${ico?icon(ico):''}${label}</button>`}
 function brand(){return `<div class="brand"><img src="assets/mark.svg" alt=""><div><div class="wordmark">راية</div><span class="brand-caption">نتعاون على البرّ</span></div></div>`}
 const titles={overview:'مجلس العلم والإخاء',plan:'دليل المقدّم',teams:'فرق الإخاء',questions:'أسئلة العلم النافع',challenges:'مواقف مكارم الأخلاق',history:'سجل النتائج',live:'إدارة المجلس',results:'الشكر والتكريم'};
+try{const rows=JSON.parse(localStorage.getItem('raya-library-v1')||'[]'),entry=Array.isArray(rows)?rows.find(r=>r.id===offlineId):null;if(entry&&typeof entry.title==='string'){titles.overview=entry.title.slice(0,100);document.title='راية | '+titles.overview}}catch{}
 function current(){return state.activities.find(a=>a.id===state.current)}
 function roundItems(index=state.round){return state.activities.filter(a=>a.round===ROUNDS[index].id)}
 function started(){return state.phase!=='welcome'}
@@ -43,6 +45,7 @@ function render(){
  if(audience){renderAudience();return}
  const nav=[['overview','grid','مجلس العلم'],['plan','book','دليل المقدّم'],['live','play','إدارة المجلس'],['teams','users','فرق الإخاء'],['questions','book','الأسئلة'],['challenges','bolt','المواقف'],['results','trophy','التكريم'],['history','history','سجل النتائج']];
  $('#app').innerHTML=`<div class="shell">${menu?'<div class="mobile-shade" data-action="menu"></div>':''}<aside class="sidebar ${menu?'open':''}">${brand()}<p class="nav-label">بسم الله نبدأ، وبالعلم نرتقي</p><nav class="nav" aria-label="القائمة الرئيسية">${nav.map(([id,i,label])=>`<button data-action="navigate" data-view="${id}" class="${view===id?'active':''}" ${view===id?'aria-current="page"':''}>${icon(i)}${label}</button>`).join('')}</nav><div class="sidebar-bottom"><div class="sidebar-event"><div class="stars" aria-hidden="true">★ ★ ★</div><p>الحمد لله على نعمه</p><small>ذكرى التحرير · ٨ كانون الأول</small></div><nav class="nav" aria-label="الإعدادات"><button data-action="settings">${icon('settings')}الحفظ والإعدادات</button><button data-action="identity">${icon('flag')}هوية المجلس</button></nav><div class="side-footer" style="margin-top:18px">اللهم أصلح أحوال بلادنا</div></div></aside><main class="main"><header class="topbar"><button class="icon-btn mobile-toggle" aria-label="فتح القائمة" data-action="menu">${icon('menu')}</button><div class="topbar-title"><p>بسم الله الرحمن الرحيم</p><h1>${titles[view]}</h1></div><div class="top-actions">${started()&&state.phase!=='final'?btn(state.paused?'استئناف المجلس':'توقّف للصلاة',state.paused?'resume':'pause','','clock'):''}${btn('شاشة الحضور','audience','','screen')}<button class="icon-btn" aria-label="الحفظ والإعدادات" data-action="settings">${icon('settings')}</button></div></header>${state.paused?'<div class="pause-banner">المجلس متوقّف. نستأنف بإذن الله بعد الصلاة أو الاستراحة.</div>':''}<div id="page">${page()}</div><footer class="footer"><span>راية · نسأل الله علماً نافعاً وعملاً صالحاً</span><span class="save-status">${icon(persistent?'check':'download')}${persistent?'تم الحفظ على هذا الجهاز':'يرجى تنزيل نسخة احتياطية'}</span></footer></main></div>`;
+ const homeLink=document.createElement('a');homeLink.href='/';homeLink.className='portal-return';homeLink.textContent='موقع راية · اختيار المسابقة';document.querySelector('.sidebar')?.append(homeLink);
  tick();
 }
 function page(){if(view==='overview')return overview();if(view==='plan')return planPage();if(view==='teams')return teamsPage();if(view==='questions'||view==='challenges')return bankPage();if(view==='history')return historyPage();if(view==='live')return livePage();if(view==='results')return resultsPage();return ''}
@@ -124,7 +127,7 @@ async function action(el){const act=el.dataset.action,id=el.dataset.id;
  else if(act==='reset')confirmModal('إعادة المجلس؟','ستعود النقاط إلى الصفر ويُمسح سجل هذا المجلس، مع إبقاء الفرق والفقرات. يُستحسن تنزيل نسخة احتياطية أولاً.','confirm-reset');
  else if(act==='confirm-reset'){state.teams.forEach(t=>t.score=0);state.activities.forEach(a=>a.done=false);Object.assign(state,{history:[],phase:'welcome',round:0,current:null,timerEnd:null,remaining:null,paused:false,turnOverride:null});save();$('#modal').close();view='overview';render();toast('بسم الله، بداية جديدة للمجلس.')}
  else if(act==='confirm-import'&&pendingImport){state=pendingImport;pendingImport=null;state.timerEnd=null;save();$('#modal').close();view='overview';render();toast('تمت الاستعادة، وفقكم الله.')}
- else if(act==='audience'){save();const url=new URL(location.href);url.search='?audience=1';const windowRef=window.open(url.href,'raya-audience');if(!windowRef)toast('يرجى السماح بفتح النوافذ لعرض شاشة الحضور.')}
+ else if(act==='audience'){save();const url=new URL(location.href);url.searchParams.set('audience','1');const windowRef=window.open(url.href,'raya-audience');if(!windowRef)toast('يرجى السماح بفتح النوافذ لعرض شاشة الحضور.')}
  else if(act==='fullscreen'){try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{toast('يمكن استخدام وضع ملء الشاشة من المتصفح.')}}
  else if(act==='logo'){const link=document.createElement('a');link.href='assets/mark.svg';link.download='raya-mark.svg';link.click()}
 }
