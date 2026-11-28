@@ -1,1 +1,11 @@
-{"name":"raya-competitions","version":"4.0.0","private":true,"type":"module","scripts":{"build":"node build.cjs","dev":"node dev-server.cjs","test":"node --test test/online.test.mjs"}}
+{
+  "name": "raya-competitions",
+  "version": "5.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.cjs",
+    "dev": "node dev-server.cjs",
+    "test": "node --test --test-isolation=none test/*.test.mjs"
+  }
+}
